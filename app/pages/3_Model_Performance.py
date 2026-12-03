@@ -117,7 +117,9 @@ with tabs[2]:
                 "Calibration summary (test split)", "scale"))
         theme.html_block(theme.card(
             '<ul class="edx-list"><li><b>ECE</b> (Expected Calibration Error) is the average gap between confidence and accuracy over confidence bins.</li>'
-            '<li>T below 1 sharpens the probabilities, T above 1 softens them.</li>'
+            '<li>T below 1 sharpens the probabilities, T above 1 softens them. Here the validation split is perfectly separable, so the '
+            'fitted T is below 1 and the near-zero ECE says little. The live app therefore uses max(T, 1) and blends the network with a '
+            'symptom-match model (see About).</li>'
             '<li>The test split is small, so each confidence bin holds few patients; read the curve together with the ECE values.</li></ul>',
             "How to read it", "info"))
 

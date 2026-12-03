@@ -107,6 +107,19 @@ MIN_SYMPTOMS_FOR_CONFIDENCE: int = 3  # fewer reported symptoms => always flagge
 MC_RANGE_PERCENTILES: tuple[float, float] = (5.0, 95.0)  # confidence range shown to the user
 UNSURE_MESSAGE: str = "The model is unsure, please consult a doctor."
 
+# What the app shows = a blend of two models (see src/symptom_match.py):
+#   ENSEMBLE_MLP_WEIGHT * neural network + (1 - ENSEMBLE_MLP_WEIGHT) * symptom-match model.
+# The MLP alone is decisive even on 1-2 symptoms because it reads every UNREPORTED symptom as
+# "absent"; the symptom-match model treats unreported symptoms as unknown, so the blend stays
+# confident on distinctive inputs but spreads its probability on vague ones.
+ENSEMBLE_MLP_WEIGHT: float = 0.5
+MATCH_SMOOTHING: float = 0.02  # P(symptom | disease) for a symptom the dataset never lists for that disease
+# The validation split is perfectly separable, so temperature scaling picks T < 1 and SHARPENS the
+# model (0.22 on the saved model). The app never lets calibration make the model more confident than
+# its raw softmax: the temperature used at prediction time is max(saved T, this floor).
+MIN_TEMPERATURE: float = 1.0
+POSSIBLE_CONDITIONS_SHOWN: int = 5  # conditions listed when too few symptoms were given
+
 # --------------------------------------------------------------------------- #
 # Explainability (Stage 3)
 # --------------------------------------------------------------------------- #
