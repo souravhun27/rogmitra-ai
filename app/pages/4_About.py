@@ -119,7 +119,7 @@ with tabs[2]:
          "Review of the explanations by a clinician."),
         ("Approximate uncertainty",
          "Temperature scaling and MC Dropout reduce, but do not remove, over-confidence.",
-         "Reliability diagrams and ECE before and after calibration are reported on the Model Performance page.",
+         "Reliability diagrams and ECE before and after calibration are saved in reports/ (calibration.json, reliability_diagram.png).",
          "Deep ensembles or conformal prediction."),
         ("Rule-based emergency layer",
          "Keyword rules are a simple safety net and cannot cover every situation.",

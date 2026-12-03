@@ -352,7 +352,9 @@ pre, code{background:var(--card2) !important;color:var(--text) !important;}
 .edx-table td{padding:.6rem .55rem;border-bottom:1px solid var(--border);color:var(--text);}
 .edx-table tr:last-child td{border-bottom:0;}
 .edx-table td, .edx-table th{vertical-align:top;}
-.edx-table td.num, .edx-table th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.edx-table td.num, .edx-table th.num{text-align:right;font-variant-numeric:tabular-nums;}
+.edx-table td.num{white-space:nowrap;}
+.edx-card:has(> .edx-table), .edx-card:has(> .edx-ctitle + .edx-table){overflow-x:auto;}
 .edx-table td.best{color:var(--accent);font-weight:700;}
 .edx-neg{color:var(--bad);font-weight:600;}
 .edx-pos{color:var(--good);font-weight:600;}

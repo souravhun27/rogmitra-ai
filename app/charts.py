@@ -25,12 +25,13 @@ from src.calibration import reliability_bins  # noqa: E402
 from src.models import BASELINE_LABELS, load_mlp, mlp_logits, softmax  # noqa: E402
 from src.preprocess import load_split, load_vocab  # noqa: E402
 
-# Colours must be hex (matplotlib does not read CSS rgba()).
+# Colours must be hex (matplotlib does not read CSS rgba()). Grid and axis colours are OPAQUE greys matched to the
+# card background: 8-digit "#rrggbbaa" transparency was not applied and drew black gridlines in light mode.
 CHART = {
-    "dark": {"fg": "#f4ece6", "muted": "#b9aba2", "grid": "#ffffff1f", "axis": "#ffffff44", "accent": "#ec7a3c",
-             "blue": "#5bb6ea", "green": "#3ccf76", "red": "#f0605d"},
-    "light": {"fg": "#2b1d17", "muted": "#6b5a50", "grid": "#0000001a", "axis": "#00000055", "accent": "#d9602a",
-              "blue": "#1f7fb8", "green": "#1d9a52", "red": "#d23b3b"},
+    "dark": {"fg": "#f5f5f7", "muted": "#a1a1a6", "grid": "#2c2c2e", "axis": "#48484a", "accent": "#f2783a",
+             "blue": "#5bb6ea", "green": "#30d158", "red": "#ff453a"},
+    "light": {"fg": "#1d1d1f", "muted": "#6e6e73", "grid": "#e8e8ed", "axis": "#c7c7cc", "accent": "#e0622a",
+              "blue": "#1f7fb8", "green": "#248a3d", "red": "#d70015"},
 }
 # Same model -> same colour on every chart; the MLP always carries the accent colour.
 MODEL_COLOURS = {
