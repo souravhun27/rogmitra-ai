@@ -64,11 +64,11 @@ SAMPLES = {
     "Malaria-like": (["high fever", "chills", "sweating", "headache", "vomiting", "muscle pain"], ""),
     "Jaundice-like": (["yellowish skin", "dark urine", "fatigue", "abdominal pain", "itching", "weight loss"], ""),
     "Common cold": (["continuous sneezing", "runny nose", "cough", "headache", "congestion"], ""),
-    "Vague start (2 symptoms)": (["cough", "high fever"], ""),
+    "Vague start": (["cough", "high fever"], ""),
     "Emergency case": (["breathlessness", "vomiting"], "Severe chest pain spreading to my left arm and sweating"),
 }
 SAMPLE_ICONS = {"Malaria-like": ":material/coronavirus:", "Jaundice-like": ":material/water_drop:",
-                "Common cold": ":material/air:", "Vague start (2 symptoms)": ":material/help:",
+                "Common cold": ":material/air:", "Vague start": ":material/help:",
                 "Emergency case": ":material/emergency:"}
 
 

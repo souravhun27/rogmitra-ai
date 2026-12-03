@@ -1,10 +1,10 @@
 # Base theme is dark; the in-app Light / Dark switch (sidebar) restyles everything through app/theme.py.
 [theme]
 base = "dark"
-primaryColor = "#ec7a3c"
-backgroundColor = "#100c0c"
-secondaryBackgroundColor = "#1a1413"
-textColor = "#f4ece6"
+primaryColor = "#f2783a"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#161617"
+textColor = "#f5f5f7"
 font = "sans serif"
 
 [browser]
