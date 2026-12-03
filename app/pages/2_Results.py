@@ -180,7 +180,7 @@ with main:
     label = "Closest match (low confidence)" if result.is_uncertain else "Top Prediction"
     theme.html_block(theme.card(
         f'<div class="edx-top"><div class="edx-tico">{theme.icon("target", 30)}</div><div>'
-        f'<div class="edx-toplabel">{label}:<span class="edx-topname">{esc(top.disease)}</span></div>'
+        f'<div class="edx-toplabel">{label}<span class="edx-topname">{esc(top.disease)}</span></div>'
         f'<div class="edx-confrow">Confidence: <span class="edx-badge {conf_cls}">{top.prob:.2f} ({top.prob:.0%})</span>'
         f' &nbsp;range {top.low:.0%} to {top.high:.0%}</div></div>'
         f'<div class="edx-pill {level_cls}" title="Spread of the top probability over 30 Monte-Carlo-Dropout passes">'

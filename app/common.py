@@ -37,7 +37,7 @@ def _set_mode(mode: str) -> None:
 def _sidebar(active: str) -> None:
     """Brand, navigation, educational note and the Light / Dark switch."""
     with st.sidebar:
-        theme.html_block(f'<div class="edx-brand"><div class="edx-logo">{theme.icon("plus", 20)}</div>'
+        theme.html_block(f'<div class="edx-brand"><div class="edx-logo">{theme.icon("caduceus", 20)}</div>'
                          '<span class="edx-brandname">RogMitra<b>.AI</b></span></div>')
         for key, page, label, icon_name in theme.NAV:
             with st.container(key=f"nav_{key}"):
