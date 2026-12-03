@@ -12,6 +12,7 @@ import streamlit as st  # noqa: E402
 
 import theme  # noqa: E402
 from common import STRETCH, get_engine, get_patient, get_text_predictor, load_remedies, pretty, setup_page  # noqa: E402
+from src import config  # noqa: E402
 from src.redflags import emergency_banner  # noqa: E402
 from src.report_pdf import build_pdf  # noqa: E402
 from src.text_model import match_structured, text_model_available  # noqa: E402
@@ -57,6 +58,33 @@ def describe_contribution(symptom: str, disease: str, value: float, biggest: flo
     return label, text
 
 
+def followup_card(result, title: str = "Next Symptom to Ask") -> None:
+    """Best follow-up question with a one-click 'add & re-predict' button, plus two alternatives."""
+    useful = [f for f in result.followups if f["expected_entropy_reduction"] > 0.01]
+    with st.container(key="card_next"):
+        if not useful:
+            theme.html_block(theme.card_title(title, "bulb") +
+                             '<div class="edx-cdesc">No further question would change the answer much.</div>')
+            return
+        best = useful[0]
+        favour = ", ".join(f"{esc(d)} ({p:.0%})" for d, p in best["favours"]) or "-"
+        theme.html_block(theme.card_title(title, "bulb") +
+                         f'<div style="font-size:.95rem;margin-bottom:.3rem">Do you also have <b>{esc(pretty(best["symptom"]))}</b>?</div>'
+                         f'<div class="edx-cdesc">This answer reduces the uncertainty the most. Typical for: {favour} of cases. '
+                         f'If yes, the answer would lean towards <b>{esc(best["top_if_yes"])}</b>.</div>')
+        if st.button(f"Yes, add “{pretty(best['symptom'])}”", key=f"fu_{best['symptom']}",
+                     type="primary", icon=":material/add:", **STRETCH):
+            patient["symptoms"] = patient["symptoms"] + [best["symptom"]]
+            st.rerun()
+        if len(useful) > 1:
+            st.caption("Other helpful questions")
+            for f in useful[1:3]:
+                if st.button(f"+ {pretty(f['symptom'])}", key=f"fu_{f['symptom']}",
+                             help=f"If yes, the answer would lean towards {f['top_if_yes']}.", **STRETCH):
+                    patient["symptoms"] = patient["symptoms"] + [f["symptom"]]
+                    st.rerun()
+
+
 # --------------------------------------------------------------------------- #
 # Run the analysis
 # --------------------------------------------------------------------------- #
@@ -76,15 +104,16 @@ remedy = load_remedies().get(result.top[0].disease) if result.top else None
 # --------------------------------------------------------------------------- #
 # Header with actions
 # --------------------------------------------------------------------------- #
-head, b_pdf, b_new = st.columns([5, 1.25, 1.05], vertical_alignment="center")
+head, b_pdf, b_new = st.columns([4.2, 1.4, 1.3], vertical_alignment="center")
 with head:
     theme.html_block(theme.page_head("Prediction Results",
                                      "Based on your symptoms, here are the most likely conditions with explanations."))
 pdf_key = (tuple(result.selected), patient["free_text"], patient["age"], patient["sex"])
-if st.session_state.get("_pdf_key") != pdf_key:  # the PDF is rebuilt only when the input changes
-    st.session_state["_pdf_key"], st.session_state["_pdf_bytes"] = pdf_key, build_pdf(result, patient, remedy)
-b_pdf.download_button("Download PDF", st.session_state["_pdf_bytes"], file_name="rogmitra_report.pdf",
-                      mime="application/pdf", icon=":material/download:", **STRETCH)
+if result.top and not result.limited_input:
+    if st.session_state.get("_pdf_key") != pdf_key:  # the PDF is rebuilt only when the input changes
+        st.session_state["_pdf_key"], st.session_state["_pdf_bytes"] = pdf_key, build_pdf(result, patient, remedy)
+    b_pdf.download_button("Download PDF", st.session_state["_pdf_bytes"], file_name="rogmitra_report.pdf",
+                          mime="application/pdf", icon=":material/download:", **STRETCH)
 b_new.button("New Check", icon=":material/refresh:", on_click=new_check, **STRETCH)
 
 # 1) Emergency banner overrides everything else and comes first.
@@ -100,6 +129,31 @@ tags = "".join(f'<span class="edx-tag">{esc(pretty(s))}</span>' for s in result.
 theme.html_block(f'<div class="edx-tags"><span class="edx-tagsl">Symptoms used</span>{tags}</div>')
 if result.unknown:
     st.caption("Not recognised and ignored: " + ", ".join(result.unknown))
+
+# 2a) Too few symptoms: no percentages; list what fits and ask the most useful next question.
+if result.limited_input:
+    n = len(result.selected)
+    theme.html_block(theme.notice(
+        "warn", f"<b>{'One symptom is' if n == 1 else f'{n} symptoms are'} not enough for a prediction.</b> Many conditions share "
+        f"{'this symptom' if n == 1 else 'these symptoms'}, so instead of a misleading percentage here are the conditions "
+        "that fit, and the question that narrows them down fastest. Answer it (or add symptoms) to get a full analysis "
+        f"from {config.MIN_SYMPTOMS_FOR_CONFIDENCE} symptoms.", "help"))
+    c_pos, c_q = st.columns([1.2, 1], gap="medium")
+    with c_pos:
+        best = max(p for _, p in result.possible) or 1.0
+        rows = "".join(
+            f'<div class="edx-t3"><div class="edx-rank">{theme.disease_emoji(d)}</div><div><div class="edx-t3name">{esc(d)}</div>'
+            f'<div class="edx-track"><div class="edx-fill" style="width:{p / best * 100:.0f}%"></div></div></div>'
+            f'<div class="edx-pct">{"strong" if p >= 0.66 * best else "possible"}</div></div>'
+            for d, p in result.possible)
+        theme.html_block(theme.card(
+            rows + '<div class="edx-note">Bar = how well your symptoms fit each condition, relative to the best fit. '
+            'Not a probability: with so few symptoms the answer is genuinely open.</div>',
+            "Conditions That Fit", "layers"))
+    with c_q:
+        followup_card(result, "Narrow It Down")
+    st.caption("Academic project, not a medical device and not a diagnosis. Please consult a qualified doctor for any health concern.")
+    st.stop()
 
 top = result.top[0]
 
@@ -136,7 +190,7 @@ with main:
     with c_top3:
         rows = [(t.disease, t.prob, t.low, t.high) for t in result.top]
         theme.html_block(theme.card(
-            theme.top3_html(rows) + '<div class="edx-note">Bar = calibrated probability. Grey whisker = 5th to 95th percentile '
+            theme.top3_html(rows) + '<div class="edx-note">Bar = combined probability (neural network + symptom-match model, 50/50). Grey whisker = 5th to 95th percentile '
             'over 30 Monte-Carlo-Dropout passes.</div>', "Top-3 Likely Diseases", "layers"))
     with c_why:
         pos, neg = result.supports, result.against
@@ -157,7 +211,7 @@ with main:
     theme.html_block(theme.card(
         theme.contribution_chart_html(chart_items, f'Contribution to "{top.disease}" prediction') +
         f'<div class="edx-note" style="margin-top:.6rem">{esc(result.explanation_footnote)} Method: Integrated Gradients (Captum) '
-        'on the calibrated probability, compared with an empty symptom list.</div>',
+        'on the neural network probability, compared with an empty symptom list.</div>',
         "Symptom Contribution (Integrated Gradients)", "bars",
         sub=f"Green bars support {esc(top.disease)}; red bars argue against it."))
 
@@ -187,30 +241,8 @@ with main:
                                         "Counterfactual Analysis", "refresh"))
 
     # 6) Follow-up questions: clicking adds the symptom and re-predicts.
-    useful = [f for f in result.followups if f["expected_entropy_reduction"] > 0.01]
     with c_next:
-        with st.container(key="card_next"):
-            if useful:
-                best = useful[0]
-                favour = ", ".join(f"{esc(d)} ({p:.0%})" for d, p in best["favours"]) or "-"
-                theme.html_block(theme.card_title("Next Symptom to Ask", "bulb") +
-                                 f'<div style="font-size:.95rem;margin-bottom:.3rem">Ask about <b>{esc(pretty(best["symptom"]))}</b>.</div>'
-                                 f'<div class="edx-cdesc">It reduces the model\'s uncertainty the most. Typical for: {favour} of cases. '
-                                 f'If yes, the model would lean towards <b>{esc(best["top_if_yes"])}</b>.</div>')
-                if st.button(f"Add “{pretty(best['symptom'])}” & Re-predict", key=f"fu_{best['symptom']}",
-                             icon=":material/add:", **STRETCH):
-                    patient["symptoms"] = patient["symptoms"] + [best["symptom"]]
-                    st.rerun()
-                if len(useful) > 1:
-                    st.caption("Other helpful questions")
-                    for f in useful[1:3]:
-                        if st.button(f"+ {pretty(f['symptom'])}", key=f"fu_{f['symptom']}",
-                                     help=f"If yes, the model would lean towards {f['top_if_yes']}.", **STRETCH):
-                            patient["symptoms"] = patient["symptoms"] + [f["symptom"]]
-                            st.rerun()
-            else:
-                theme.html_block(theme.card_title("Next Symptom to Ask", "bulb") +
-                                 '<div class="edx-cdesc">No further question would change the model\'s answer much.</div>')
+        followup_card(result)
 
     # 5b) Optional second opinion from the free-text DistilBERT model (only if trained and text was typed).
     if patient["free_text"].strip() and text_model_available():

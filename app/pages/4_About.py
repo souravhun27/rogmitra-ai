@@ -64,7 +64,8 @@ with tabs[1]:
         ("Symptoms in", "The user selects symptoms or types text; a rule-based matcher finds known symptom names."),
         ("Red-flag rules", "Fixed safety rules (chest pain, breathing difficulty, stroke signs...) raise an emergency banner that overrides the model."),
         ("MLP model", f"A PyTorch network ({n_sym} symptoms -> 256 -> 128 -> diseases) trained from scratch ranks the diseases."),
-        ("Calibration", "Temperature scaling makes the stated percentages match how often the model is right."),
+        ("Symptom-match model", "A transparent count-based model scores each disease by how often the dataset lists your symptoms for it; unreported symptoms count as unknown."),
+        ("Blend", "The app shows the 50/50 average of both models: confident when the evidence is distinctive, honest when it is vague."),
         ("Uncertainty", "30 Monte-Carlo-Dropout passes give a confidence range; low confidence triggers a warning."),
         ("Explanation", "Integrated Gradients, counterfactuals and a follow-up question explain and refine the answer."),
     ]), "From symptoms to explanation", "flow"))
@@ -81,7 +82,11 @@ with tabs[1]:
     with c2:
         theme.html_block(theme.card(
             '<ul class="edx-list">'
-            '<li><b>Temperature scaling</b> is fitted on the validation set and reported with ECE and reliability diagrams.</li>'
+            '<li><b>Temperature scaling</b> is fitted on the validation set and reported with ECE and reliability diagrams. Because that set is '
+            'perfectly separable the fitted T is below 1 (it would <i>sharpen</i> predictions), so the app never uses a T below 1.</li>'
+            '<li><b>Why a second model?</b> The neural network reads every unticked symptom as "absent", so on 1-2 symptoms it was 100% sure '
+            '(cough + fever -> asthma). Averaging it with the symptom-match model fixes this without hurting test accuracy.</li>'
+            '<li>With fewer than 3 symptoms the app shows the conditions that fit and the best next question instead of a percentage.</li>'
             '<li><b>Monte-Carlo Dropout</b> keeps dropout active at prediction time; the spread of 30 runs measures uncertainty.</li>'
             '<li>The system answers "unsure" when the top probability is below 50%, the top two are too close, or fewer than 3 symptoms were given.</li></ul>',
             "Uncertainty and calibration", "pulse"))

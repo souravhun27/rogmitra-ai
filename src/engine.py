@@ -21,6 +21,7 @@ from src.followup import suggest_followups
 from src.models import load_mlp, mlp_proba
 from src.preprocess import encode_symptoms, load_vocab
 from src.redflags import RedFlag, check_red_flags
+from src.symptom_match import blend, match_proba
 from src.uncertainty import assess_confidence, mc_dropout_samples, summarize_mc
 from src.utils import load_json
 
@@ -58,6 +59,10 @@ class AnalysisResult:
     followups: list[dict] = field(default_factory=list)
     description: str = ""
     precautions: list[str] = field(default_factory=list)
+    # Fewer symptoms than config.MIN_SYMPTOMS_FOR_CONFIDENCE: the app shows a list of possible
+    # conditions and the next question to ask instead of a percentage.
+    limited_input: bool = False
+    possible: list[tuple[str, float]] = field(default_factory=list)
 
     @property
     def emergency(self) -> bool:
@@ -73,7 +78,9 @@ class DiagnosisEngine:
         # switches dropout on, so every use of the model is serialised with this lock.
         self._lock = threading.RLock()
         self.symptoms, self.classes = load_vocab()
-        self.model, self.temperature, self.train_info = load_mlp()
+        self.model, saved_temperature, self.train_info = load_mlp()
+        self.saved_temperature = saved_temperature
+        self.temperature = max(saved_temperature, config.MIN_TEMPERATURE)  # never sharpen (see config)
         self.disease_info: dict = load_json(config.DISEASE_INFO_JSON)
         known = load_json(config.DISEASE_SYMPTOM_MAP_JSON)
         s_index = {s: i for i, s in enumerate(self.symptoms)}
@@ -82,10 +89,19 @@ class DiagnosisEngine:
             for s, f in known.get(disease, {}).items():
                 self.freq[c, s_index[s]] = f
 
-    def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        """Calibrated, deterministic probabilities for rows of ``X``."""
+    def mlp_proba(self, X: np.ndarray) -> np.ndarray:
+        """Neural-network probabilities (deterministic) for rows of ``X``."""
         with self._lock:
             return mlp_proba(self.model, np.atleast_2d(X), self.temperature)
+
+    def match_proba(self, X: np.ndarray) -> np.ndarray:
+        """Symptom-match model probabilities for rows of ``X`` (see src/symptom_match.py)."""
+        return match_proba(X, self.freq)
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        """Probabilities the app shows: blend of the neural network and the symptom-match model."""
+        X = np.atleast_2d(X)
+        return blend(self.mlp_proba(X), self.match_proba(X))
 
     def analyze(
         self, selected: list[str], free_text: str = "", top_k: int = config.TOP_K_DISPLAY, explain: bool = True,
@@ -110,7 +126,9 @@ class DiagnosisEngine:
             raise ValueError("Select at least one symptom.")
 
         probs = self.predict_proba(x)[0]
-        mc = summarize_mc(mc_dropout_samples(self.model, x[None], temperature=self.temperature))
+        # MC dropout varies the neural-network half of the blend; the symptom-match half is fixed.
+        samples = blend(mc_dropout_samples(self.model, x[None], temperature=self.temperature), self.match_proba(x))
+        mc = summarize_mc(samples)
         order = np.argsort(-probs)[:top_k]
         top = [
             DiseaseScore(
@@ -125,6 +143,8 @@ class DiagnosisEngine:
             selected=names, unknown=unknown, top=top, entropy=mc.predictive_entropy,
             mutual_information=mc.mutual_information, is_uncertain=conf.is_uncertain,
             uncertainty_reasons=conf.reasons, uncertainty_message=conf.message, red_flags=flags,
+            limited_input=len(names) < config.MIN_SYMPTOMS_FOR_CONFIDENCE,
+            possible=[(self.classes[i], float(probs[i])) for i in np.argsort(-probs)[:config.POSSIBLE_CONDITIONS_SHOWN]],
         )
         info = self.disease_info.get(self.classes[top_idx], {})
         result.description = info.get("description", "")

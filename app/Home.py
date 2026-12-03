@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import streamlit as st  # noqa: E402
 
 import theme  # noqa: E402
-from common import get_engine, get_patient, pretty, setup_page  # noqa: E402
+from common import STRETCH, get_engine, get_patient, pretty, setup_page  # noqa: E402
 from src.redflags import check_red_flags  # noqa: E402
 from src.text_match import extract_symptoms  # noqa: E402
 
@@ -58,6 +58,38 @@ with st.container(key="card_form"):
     with right:
         theme.html_block(theme.checklist_html(["Top-3 likely diseases", "Why this prediction?",
                                                "Uncertainty & risk alerts", "Precautions & home care"]))
+
+# One-click sample patients: a reliable demo path that shows each feature without typing.
+SAMPLES = {
+    "Malaria-like": (["high fever", "chills", "sweating", "headache", "vomiting", "muscle pain"], ""),
+    "Jaundice-like": (["yellowish skin", "dark urine", "fatigue", "abdominal pain", "itching", "weight loss"], ""),
+    "Common cold": (["continuous sneezing", "runny nose", "cough", "headache", "congestion"], ""),
+    "Vague start (2 symptoms)": (["cough", "high fever"], ""),
+    "Emergency case": (["breathlessness", "vomiting"], "Severe chest pain spreading to my left arm and sweating"),
+}
+SAMPLE_ICONS = {"Malaria-like": ":material/coronavirus:", "Jaundice-like": ":material/water_drop:",
+                "Common cold": ":material/air:", "Vague start (2 symptoms)": ":material/help:",
+                "Emergency case": ":material/emergency:"}
+
+
+def load_sample(name: str) -> None:
+    """Button callback: fill in a sample patient; the page switch happens in the script body below."""
+    symptoms, text = SAMPLES[name]
+    picked = [s for s in symptoms if s in engine.symptoms] + extract_symptoms(text, engine.symptoms)
+    st.session_state["patient"] = {"symptoms": list(dict.fromkeys(picked)), "free_text": text,
+                                   "age": None, "sex": "Prefer not to say"}
+    st.session_state["_go_results"] = True
+
+
+with st.container(key="card_samples"):
+    theme.html_block('<div class="edx-sub" style="margin:0 0 .4rem 0"><b>No symptoms in mind?</b> '
+                     'Try a sample patient (each one shows a different feature):</div>')
+    cols = st.columns(len(SAMPLES))
+    for col, name in zip(cols, SAMPLES):
+        col.button(name, key=f"sample_{name}", icon=SAMPLE_ICONS[name], on_click=load_sample, args=(name,), **STRETCH)
+
+if st.session_state.pop("_go_results", False):
+    st.switch_page("pages/2_Results.py")
 
 if go:
     combined = list(dict.fromkeys(selected + detected))

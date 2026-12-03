@@ -385,6 +385,18 @@ pre, code{background:var(--card2) !important;color:var(--text) !important;}
 .edx-tagsl{font-size:.82rem;color:var(--muted);margin-right:.3rem;}
 .edx-tag{padding:.22rem .75rem;border-radius:999px;font-size:.8rem;background:var(--card2);border:1px solid var(--border2);color:var(--text);}
 .edx-fig{display:block;width:100%;border-radius:10px;}
+/* Follow-up card: Streamlit gives markdown blocks a -1rem bottom margin, which lets the button cover the last line. */
+.st-key-card_next [data-testid="stMarkdownContainer"]{margin-bottom:0 !important;}
+[class*="st-key-card"] .stButton, [class*="st-key-card"] [data-testid="stButton"], [class*="st-key-card"] .stButton button, [class*="st-key-card"] .stButton [data-testid="stTooltipHoverTarget"]{max-width:100% !important;box-sizing:border-box !important;}
+/* Sample-patient buttons wrap into as many per row as fit. */
+.st-key-card_samples [data-testid="stHorizontalBlock"]{flex-wrap:wrap !important;gap:.5rem !important;}
+.st-key-card_samples [data-testid="stColumn"], .st-key-card_samples [data-testid="column"]{min-width:160px !important;flex:1 1 160px !important;}
+/* Laptops and projectors (narrower than ~1200px): side-by-side cards wrap instead of squeezing their text
+   into one word per line (e.g. "Dow / nloa / d PDF"). Streamlit itself only stacks columns below 640px. */
+@media (max-width:1200px){
+  [data-testid="stHorizontalBlock"]{flex-wrap:wrap !important;}
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"], [data-testid="stHorizontalBlock"] > [data-testid="column"]{min-width:min(100%, 260px) !important;flex:1 1 260px !important;}
+}
 @media (max-width:640px){
   [class*="st-key-card"] .stButton, [class*="st-key-card"] .stButton button, [class*="st-key-card"] [data-testid="stButton"]{width:100% !important;max-width:100% !important;}
   [class*="st-key-card"] .stButton button{white-space:normal;height:auto;min-height:2.6rem;}
