@@ -236,4 +236,5 @@ Capture these from your own run and save them in `docs/screenshots/` (the README
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The datasets keep their own licences.
+© 2026 Sourav. All rights reserved; see [LICENSE](LICENSE). You may read the code and run it to evaluate it, but
+not reuse it without permission. The datasets keep their own licences.
